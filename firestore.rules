@@ -1,0 +1,392 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HARDENED PRIMITIVES
+    // =========================================================================
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidEntryId(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]+$');
+    }
+    function isSafeOptionalUrl(val) {
+      return val is string && val.size() <= 2000 && (
+        val == '' ||
+        val.matches('^https?://.*') ||
+        val.matches('^/[^/].*')
+      );
+    }
+    function isBootstrapAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email.lower() == 'efronjoao0@gmail.com';
+    }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrapAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS
+    // =========================================================================
+    function isValidAdminAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role == 'super_admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['platform_name', 'slogan', 'description', 'updatedAt'])
+        && data.keys().hasOnly([
+          'platform_name', 'slogan', 'description', 'logo_url', 'favicon_url', 'hero_banner_url',
+          'official_email', 'official_whatsapp', 'official_telegram',
+          'social_instagram', 'social_youtube', 'social_facebook', 'direct_download_mirror',
+          'seo_title', 'seo_description', 'about_headline', 'about_body', 'updatedAt'
+        ])
+        && data.platform_name is string && data.platform_name.size() >= 1 && data.platform_name.size() <= 80
+        && data.slogan is string && data.slogan.size() <= 180
+        && data.description is string && data.description.size() <= 1000
+        && (!('logo_url' in data) || isSafeOptionalUrl(data.logo_url))
+        && (!('favicon_url' in data) || isSafeOptionalUrl(data.favicon_url))
+        && (!('hero_banner_url' in data) || isSafeOptionalUrl(data.hero_banner_url))
+        && (!('official_email' in data) || (data.official_email is string && data.official_email.size() <= 160))
+        && (!('official_whatsapp' in data) || isSafeOptionalUrl(data.official_whatsapp))
+        && (!('official_telegram' in data) || isSafeOptionalUrl(data.official_telegram))
+        && (!('social_instagram' in data) || isSafeOptionalUrl(data.social_instagram))
+        && (!('social_youtube' in data) || isSafeOptionalUrl(data.social_youtube))
+        && (!('social_facebook' in data) || isSafeOptionalUrl(data.social_facebook))
+        && (!('direct_download_mirror' in data) || isSafeOptionalUrl(data.direct_download_mirror))
+        && (!('seo_title' in data) || (data.seo_title is string && data.seo_title.size() <= 140))
+        && (!('seo_description' in data) || (data.seo_description is string && data.seo_description.size() <= 320))
+        && (!('about_headline' in data) || (data.about_headline is string && data.about_headline.size() <= 200))
+        && (!('about_body' in data) || (data.about_body is string && data.about_body.size() <= 4000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'type', 'priority', 'status', 'is_pinned', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'message', 'type', 'priority', 'valid_from', 'valid_until', 'status', 'is_pinned', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1200
+        && data.type in ['maintenance', 'new_version', 'new_features', 'outage', 'official', 'promotion']
+        && data.priority in ['low', 'normal', 'high', 'critical']
+        && (!('valid_from' in data) || (data.valid_from is string && data.valid_from.size() <= 40))
+        && (!('valid_until' in data) || (data.valid_until is string && data.valid_until.size() <= 40))
+        && data.status in ['published', 'scheduled', 'archived']
+        && data.is_pinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll(['title', 'slug', 'summary', 'content', 'category', 'published_at', 'status', 'is_pinned', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'slug', 'summary', 'content', 'image_url', 'category', 'published_at', 'status', 'is_pinned', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 20000
+        && (!('image_url' in data) || isSafeOptionalUrl(data.image_url))
+        && data.category in ['Novidades', 'Comunicados', 'Melhorias', 'Manutenção', 'Anúncios especiais']
+        && data.published_at is string && data.published_at.size() >= 4 && data.published_at.size() <= 40
+        && data.status in ['published', 'draft']
+        && data.is_pinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStringList(listVal) {
+      return listVal is list && listVal.size() <= 30 && (
+        listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 300)
+      );
+    }
+
+    function isValidAppUpdate(data) {
+      return data.keys().hasAll(['version', 'release_date', 'title', 'description', 'urgency', 'is_current', 'is_active', 'download_count', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'version', 'release_date', 'title', 'description', 'features', 'improvements', 'fixes',
+          'banner_url', 'download_url', 'apk_filename', 'apk_size_bytes', 'release_notes',
+          'urgency', 'is_current', 'is_active', 'download_count', 'createdAt', 'updatedAt'
+        ])
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 40
+        && data.release_date is string && data.release_date.size() >= 4 && data.release_date.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && (!('features' in data) || isValidStringList(data.features))
+        && (!('improvements' in data) || isValidStringList(data.improvements))
+        && (!('fixes' in data) || isValidStringList(data.fixes))
+        && (!('banner_url' in data) || isSafeOptionalUrl(data.banner_url))
+        && (!('download_url' in data) || isSafeOptionalUrl(data.download_url))
+        && (!('apk_filename' in data) || (data.apk_filename is string && data.apk_filename.size() <= 200))
+        && (!('apk_size_bytes' in data) || (data.apk_size_bytes is number && data.apk_size_bytes >= 0))
+        && (!('release_notes' in data) || (data.release_notes is string && data.release_notes.size() <= 2000))
+        && data.urgency in ['recommended', 'mandatory', 'optional']
+        && data.is_current is bool
+        && data.is_active is bool
+        && data.download_count is number && data.download_count >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGiveaway(data) {
+      return data.keys().hasAll(['title', 'slug', 'description', 'prize_name', 'winner_count', 'start_date', 'end_date', 'status', 'rules', 'entries_count', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'slug', 'banner_url', 'description', 'prize_name', 'winner_count',
+          'start_date', 'end_date', 'status', 'rules', 'drawn_at', 'draw_seed_hash',
+          'entries_count', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120
+        && (!('banner_url' in data) || isSafeOptionalUrl(data.banner_url))
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.prize_name is string && data.prize_name.size() >= 1 && data.prize_name.size() <= 160
+        && data.winner_count is number && data.winner_count >= 1 && data.winner_count <= 100
+        && data.start_date is string && data.start_date.size() <= 40
+        && data.end_date is string && data.end_date.size() <= 40
+        && data.status in ['active', 'closed', 'completed']
+        && data.rules is string && data.rules.size() >= 1 && data.rules.size() <= 4000
+        && (!('drawn_at' in data) || (data.drawn_at is string && data.drawn_at.size() <= 60))
+        && (!('draw_seed_hash' in data) || (data.draw_seed_hash is string && data.draw_seed_hash.size() <= 128))
+        && data.entries_count is number && data.entries_count >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGiveawayEntry(data) {
+      return data.keys().hasAll(['giveaway_id', 'display_name', 'contact_masked', 'createdAt'])
+        && data.keys().hasOnly(['giveaway_id', 'display_name', 'contact_masked', 'createdAt'])
+        && data.giveaway_id is string && data.giveaway_id.size() >= 1 && data.giveaway_id.size() <= 128
+        && data.display_name is string && data.display_name.size() >= 2 && data.display_name.size() <= 60
+        && data.contact_masked is string && data.contact_masked.size() >= 2 && data.contact_masked.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGiveawayWinner(data) {
+      return data.keys().hasAll(['giveaway_id', 'giveaway_title', 'display_name', 'prize_name', 'won_at', 'delivery_status', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['giveaway_id', 'giveaway_title', 'entry_id', 'display_name', 'prize_name', 'won_at', 'delivery_status', 'published', 'draw_seed_hash', 'createdAt', 'updatedAt'])
+        && data.giveaway_id is string && data.giveaway_id.size() >= 1 && data.giveaway_id.size() <= 128
+        && data.giveaway_title is string && data.giveaway_title.size() >= 1 && data.giveaway_title.size() <= 180
+        && (!('entry_id' in data) || (data.entry_id is string && data.entry_id.size() <= 128))
+        && data.display_name is string && data.display_name.size() >= 1 && data.display_name.size() <= 80
+        && data.prize_name is string && data.prize_name.size() >= 1 && data.prize_name.size() <= 160
+        && data.won_at is string && data.won_at.size() <= 60
+        && data.delivery_status in ['pending', 'assigned', 'delivered']
+        && data.published is bool
+        && (!('draw_seed_hash' in data) || (data.draw_seed_hash is string && data.draw_seed_hash.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRewardToken(data) {
+      return data.keys().hasAll(['code_value', 'code_masked', 'tier', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'code_value', 'code_masked', 'tier', 'status', 'winner_id', 'winner_name',
+          'giveaway_id', 'giveaway_title', 'expires_at', 'notes', 'assigned_at', 'delivered_at',
+          'createdAt', 'updatedAt'
+        ])
+        && data.code_value is string && data.code_value.size() >= 4 && data.code_value.size() <= 200
+        && data.code_masked is string && data.code_masked.size() >= 2 && data.code_masked.size() <= 60
+        && data.tier is string && data.tier.size() >= 1 && data.tier.size() <= 60
+        && data.status in ['available', 'assigned', 'delivered', 'revoked']
+        && (!('winner_id' in data) || (data.winner_id is string && data.winner_id.size() <= 128))
+        && (!('winner_name' in data) || (data.winner_name is string && data.winner_name.size() <= 80))
+        && (!('giveaway_id' in data) || (data.giveaway_id is string && data.giveaway_id.size() <= 128))
+        && (!('giveaway_title' in data) || (data.giveaway_title is string && data.giveaway_title.size() <= 180))
+        && (!('expires_at' in data) || (data.expires_at is string && data.expires_at.size() <= 40))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && (!('assigned_at' in data) || (data.assigned_at is string && data.assigned_at.size() <= 60))
+        && (!('delivered_at' in data) || (data.delivered_at is string && data.delivered_at.size() <= 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll(['name', 'contact', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'contact', 'category', 'subject', 'message', 'status', 'admin_reply', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.contact is string && data.contact.size() >= 5 && data.contact.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.status in ['open', 'in_progress', 'resolved']
+        && (!('admin_reply' in data) || (data.admin_reply is string && data.admin_reply.size() <= 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['admin_uid', 'admin_email', 'action', 'target_type', 'createdAt'])
+        && data.keys().hasOnly(['admin_uid', 'admin_email', 'action', 'target_type', 'target_id', 'details', 'createdAt'])
+        && data.admin_uid is string && data.admin_uid == request.auth.uid && data.admin_uid.size() <= 128
+        && data.admin_email is string && data.admin_email.size() <= 160
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.target_type is string && data.target_type.size() >= 1 && data.target_type.size() <= 60
+        && (!('target_id' in data) || (data.target_id is string && data.target_id.size() <= 128))
+        && (!('details' in data) || (data.details is string && data.details.size() <= 500))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['event_type', 'path', 'createdAt'])
+        && data.keys().hasOnly(['event_type', 'path', 'reference_id', 'createdAt'])
+        && data.event_type in ['page_view', 'download', 'giveaway_entry', 'support_ticket']
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 120
+        && (!('reference_id' in data) || (data.reference_id is string && data.reference_id.size() <= 64))
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION RULES
+    // =========================================================================
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Administrators registry (Admin-only)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && adminId == request.auth.uid && isValidAdminAccount(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin() && incoming().uid == request.auth.uid;
+      allow update: if isValidId(adminId) && adminId == request.auth.uid && isValidAdminAccount(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin() && incoming().uid == request.auth.uid;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Global Site Settings (Public read, Admin-only write)
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isValidId(settingId) && isValidSiteSettings(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidId(settingId) && isValidSiteSettings(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Official Announcements (Published read publicly, Admin full control)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin();
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // News Publications (Published read publicly, Drafts/writes Admin-only)
+    match /news/{newsId} {
+      allow get: if isValidId(newsId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(newsId) && isValidNewsArticle(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidId(newsId) && isValidNewsArticle(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin();
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+
+    // App Updates & APK Releases
+    match /updates/{updateId} {
+      allow get: if isValidId(updateId);
+      allow list: if true;
+      allow create: if isValidId(updateId) && isValidAppUpdate(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidId(updateId) && isValidAppUpdate(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (
+          existing().is_active == true
+          && incoming().diff(existing()).affectedKeys().hasOnly(['download_count', 'updatedAt'])
+          && incoming().download_count == existing().download_count + 1
+        )
+      );
+      allow delete: if isValidId(updateId) && isAdmin();
+    }
+
+    // Giveaways & Participant Entries (Master Gate + Terminal State Locking + PII Isolation)
+    match /giveaways/{giveawayId} {
+      allow get: if isValidId(giveawayId);
+      allow list: if true;
+      allow create: if isValidId(giveawayId) && isValidGiveaway(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidId(giveawayId) && isValidGiveaway(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && existing().status != 'completed') ||
+        (
+          existing().status == 'active'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['entries_count', 'updatedAt'])
+          && incoming().entries_count == existing().entries_count + 1
+        )
+      );
+      allow delete: if isValidId(giveawayId) && isAdmin();
+
+      match /entries/{entryId} {
+        allow get: if isValidId(giveawayId) && isValidEntryId(entryId) && isAdmin();
+        allow list: if isAdmin();
+        allow create: if isValidId(giveawayId) && isValidEntryId(entryId)
+          && isValidGiveawayEntry(incoming())
+          && incoming().createdAt == request.time
+          && incoming().giveaway_id == giveawayId
+          && get(/databases/$(database)/documents/giveaways/$(giveawayId)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/giveaways/$(giveawayId)).data.entries_count
+             == get(/databases/$(database)/documents/giveaways/$(giveawayId)).data.entries_count + 1;
+        allow update: if false;
+        allow delete: if isValidId(giveawayId) && isValidEntryId(entryId) && isAdmin();
+      }
+    }
+
+    // Public Winners (Only published winners visible publicly; zero PII/tokens)
+    match /giveaway_winners/{winnerId} {
+      allow get: if isValidId(winnerId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(winnerId) && isValidGiveawayWinner(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidId(winnerId) && isValidGiveawayWinner(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin();
+      allow delete: if isValidId(winnerId) && isAdmin();
+    }
+
+    // Reward Tokens Vault (Strictly Admin-only)
+    match /reward_tokens/{tokenId} {
+      allow get: if isValidId(tokenId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(tokenId) && isValidRewardToken(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidId(tokenId) && isValidRewardToken(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin();
+      allow delete: if isValidId(tokenId) && isAdmin();
+    }
+
+    // Support Messages (Public submit-only; Admin-only read/reply)
+    match /support_messages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidSupportMessage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().status == 'open'
+        && (!('admin_reply' in incoming()) || incoming().admin_reply == '');
+      allow update: if isValidId(messageId) && isValidSupportMessage(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin();
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Admin Activity Logs (Immutable Admin-only audit trail)
+    match /admin_activity_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isValidAdminLog(incoming()) && incoming().createdAt == request.time && isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Analytics Events (Public write-only, Admin-only read)
+    match /analytics/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

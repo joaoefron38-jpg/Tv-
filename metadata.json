@@ -1,0 +1,8 @@
+{
+  "name": "efRon TV+ | Site Oficial",
+  "description": "Plataforma oficial do aplicativo efRon TV+: novidades, atualizações, downloads seguros, sorteios de tokens e suporte oficial.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

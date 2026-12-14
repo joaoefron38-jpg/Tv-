@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Authenticated administrator profile authorized to manage efRon TV+.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global site configuration and visual identity settings.",
+      "type": "object",
+      "properties": {
+        "platform_name": { "type": "string", "maxLength": 80 },
+        "slogan": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "logo_url": { "type": "string", "maxLength": 2000 },
+        "favicon_url": { "type": "string", "maxLength": 2000 },
+        "hero_banner_url": { "type": "string", "maxLength": 2000 },
+        "official_email": { "type": "string", "maxLength": 160 },
+        "official_whatsapp": { "type": "string", "maxLength": 2000 },
+        "official_telegram": { "type": "string", "maxLength": 2000 },
+        "social_instagram": { "type": "string", "maxLength": 2000 },
+        "social_youtube": { "type": "string", "maxLength": 2000 },
+        "social_facebook": { "type": "string", "maxLength": 2000 },
+        "direct_download_mirror": { "type": "string", "maxLength": 2000 },
+        "seo_title": { "type": "string", "maxLength": 140 },
+        "seo_description": { "type": "string", "maxLength": 320 },
+        "about_headline": { "type": "string", "maxLength": 200 },
+        "about_body": { "type": "string", "maxLength": 4000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform_name", "slogan", "description", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official platform announcements and status notices.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "type": { "type": "string", "enum": ["maintenance", "new_version", "new_features", "outage", "official", "promotion"] },
+        "priority": { "type": "string", "enum": ["low", "normal", "high", "critical"] },
+        "valid_from": { "type": "string", "maxLength": 40 },
+        "valid_until": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["published", "scheduled", "archived"] },
+        "is_pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "priority", "status", "is_pinned", "createdAt", "updatedAt"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Editorial news publication displayed on the public portal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-z0-9-]+$" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "image_url": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["Novidades", "Comunicados", "Melhorias", "Manutenção", "Anúncios especiais"] },
+        "published_at": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "is_pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "summary", "content", "category", "published_at", "status", "is_pinned", "createdAt", "updatedAt"]
+    },
+    "AppUpdate": {
+      "title": "AppUpdate",
+      "description": "efRon TV+ release version, changelog, and verified download link or APK.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "release_date": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "features": { "type": "array" },
+        "improvements": { "type": "array" },
+        "fixes": { "type": "array" },
+        "banner_url": { "type": "string", "maxLength": 2000 },
+        "download_url": { "type": "string", "maxLength": 2000 },
+        "apk_filename": { "type": "string", "maxLength": 200 },
+        "apk_size_bytes": { "type": "number" },
+        "release_notes": { "type": "string", "maxLength": 2000 },
+        "urgency": { "type": "string", "enum": ["recommended", "mandatory", "optional"] },
+        "is_current": { "type": "boolean" },
+        "is_active": { "type": "boolean" },
+        "download_count": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "release_date", "title", "description", "urgency", "is_current", "is_active", "download_count", "createdAt", "updatedAt"]
+    },
+    "Giveaway": {
+      "title": "Giveaway",
+      "description": "Token giveaway campaign managed by administrators.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "banner_url": { "type": "string", "maxLength": 2000 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "prize_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "winner_count": { "type": "number" },
+        "start_date": { "type": "string", "maxLength": 40 },
+        "end_date": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "closed", "completed"] },
+        "rules": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "drawn_at": { "type": "string", "maxLength": 60 },
+        "draw_seed_hash": { "type": "string", "maxLength": 128 },
+        "entries_count": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "description", "prize_name", "winner_count", "start_date", "end_date", "status", "rules", "entries_count", "createdAt", "updatedAt"]
+    },
+    "GiveawayEntry": {
+      "title": "GiveawayEntry",
+      "description": "Public participant entry keyed by deterministic contact hash to prevent duplicate submissions.",
+      "type": "object",
+      "properties": {
+        "giveaway_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "display_name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "contact_masked": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["giveaway_id", "display_name", "contact_masked", "createdAt"]
+    },
+    "GiveawayWinner": {
+      "title": "GiveawayWinner",
+      "description": "Public-safe winner record without private PII or reward tokens.",
+      "type": "object",
+      "properties": {
+        "giveaway_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "giveaway_title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "entry_id": { "type": "string", "maxLength": 128 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "prize_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "won_at": { "type": "string", "maxLength": 60 },
+        "delivery_status": { "type": "string", "enum": ["pending", "assigned", "delivered"] },
+        "published": { "type": "boolean" },
+        "draw_seed_hash": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["giveaway_id", "giveaway_title", "display_name", "prize_name", "won_at", "delivery_status", "published", "createdAt", "updatedAt"]
+    },
+    "RewardToken": {
+      "title": "RewardToken",
+      "description": "Strictly private administrator-managed prize token record.",
+      "type": "object",
+      "properties": {
+        "code_value": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "code_masked": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "tier": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["available", "assigned", "delivered", "revoked"] },
+        "winner_id": { "type": "string", "maxLength": 128 },
+        "winner_name": { "type": "string", "maxLength": 80 },
+        "giveaway_id": { "type": "string", "maxLength": 128 },
+        "giveaway_title": { "type": "string", "maxLength": 180 },
+        "expires_at": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "assigned_at": { "type": "string", "maxLength": 60 },
+        "delivered_at": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code_value", "code_masked", "tier", "status", "createdAt", "updatedAt"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Public help center submission readable and manageable only by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "contact": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "admin_reply": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "contact", "category", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Immutable audit log of administrator actions.",
+      "type": "object",
+      "properties": {
+        "admin_uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "admin_email": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "target_type": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "target_id": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["admin_uid", "admin_email", "action", "target_type", "createdAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Anonymous page view, download, and entry counters.",
+      "type": "object",
+      "properties": {
+        "event_type": { "type": "string", "enum": ["page_view", "download", "giveaway_entry", "support_ticket"] },
+        "path": { "type": "string", "maxLength": 120 },
+        "reference_id": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["event_type", "path", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Administrator registry (admin-only access)."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public site configuration documents (admin-only writes)."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Official announcements (published readable publicly; drafts/writes admin-only)."
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "News articles (published readable publicly; drafts/writes admin-only)."
+    },
+    "/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/AppUpdate" },
+      "description": "Application updates and download metadata."
+    },
+    "/giveaways/{giveawayId}": {
+      "schema": { "$ref": "#/entities/Giveaway" },
+      "description": "Token giveaway campaigns."
+    },
+    "/giveaways/{giveawayId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/GiveawayEntry" },
+      "description": "Participant entries keyed by contact hash (public create-once, admin-only read)."
+    },
+    "/giveaway_winners/{winnerId}": {
+      "schema": { "$ref": "#/entities/GiveawayWinner" },
+      "description": "Publicly visible winner announcements without PII or tokens."
+    },
+    "/reward_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/RewardToken" },
+      "description": "Strictly private prize tokens vault (admin-only)."
+    },
+    "/support_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Help center submissions (public create, admin-only read/update/delete)."
+    },
+    "/admin_activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminActivityLog" },
+      "description": "Immutable admin audit log (admin-only)."
+    },
+    "/analytics/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Platform traffic & download events."
+    }
+  }
+}
